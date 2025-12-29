@@ -367,4 +367,4 @@ Built with:
 - httpx (HTTP client)
 - PyYAML (configuration)
 
-Made for people who love cats and dogs and want to share that love automatically.
+Made for people who love cats and dogs and want to share that love automatically. This project was named GattoBot with the only propouse to share cat photos. :3

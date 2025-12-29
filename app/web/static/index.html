@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTT - Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        h1 span { font-size: 1.2em; }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .card h2 {
+            margin-bottom: 15px;
+            color: #64b5f6;
+            font-size: 1.3em;
+        }
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .status-indicator {
+            width: 15px; height: 15px;
+            border-radius: 50%;
+            background: #ef5350;
+        }
+        .status-indicator.running { background: #66bb6a; }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        .stat {
+            background: rgba(255,255,255,0.03);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-value { font-size: 2em; font-weight: bold; color: #64b5f6; }
+        .stat-label { font-size: 0.85em; color: #888; margin-top: 5px; }
+        button {
+            background: #64b5f6;
+            color: #1a1a2e;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em;
+            transition: all 0.2s;
+        }
+        button:hover { background: #90caf9; transform: translateY(-2px); }
+        button:disabled { background: #555; cursor: not-allowed; transform: none; }
+        button.danger { background: #ef5350; }
+        button.danger:hover { background: #f44336; }
+        button.success { background: #66bb6a; }
+        button.success:hover { background: #81c784; }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        input[type="text"] {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: #e0e0e0;
+            width: 200px;
+        }
+        input[type="text"]:focus { outline: none; border-color: #64b5f6; }
+        .subreddit-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .subreddit-tag {
+            background: rgba(100,181,246,0.2);
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .subreddit-tag .remove {
+            cursor: pointer;
+            opacity: 0.6;
+            font-size: 1.2em;
+        }
+        .subreddit-tag .remove:hover { opacity: 1; }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .config-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .config-row:last-child { border-bottom: none; }
+        input[type="number"] {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px 12px;
+            border-radius: 6px;
+            color: #e0e0e0;
+            width: 100px;
+            text-align: right;
+        }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; }
+        .toast.success { background: #66bb6a; }
+        .toast.error { background: #ef5350; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>RTT - Reddit To Telegram</h1>
+
+        <!-- Status Card -->
+        <div class="card">
+            <h2>Stato Bot</h2>
+            <div class="status">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span id="statusText">Caricamento...</span>
+                <div class="btn-group" style="margin-left: auto;">
+                    <button id="startBtn" class="success" onclick="startBot()">Avvia</button>
+                    <button id="stopBtn" class="danger" onclick="stopBot()">Ferma</button>
+                    <button onclick="triggerPost()">Invia Ora</button>
+                </div>
+            </div>
+            <p style="margin-top: 15px; color: #888;">
+                Prossimo invio: <span id="nextRun">-</span>
+            </p>
+        </div>
+
+        <!-- Stats Card -->
+        <div class="card">
+            <h2>Statistiche</h2>
+            <div class="stat-grid">
+                <div class="stat">
+                    <div class="stat-value" id="totalPosts">-</div>
+                    <div class="stat-label">Post Inviati</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="trackedUrls">-</div>
+                    <div class="stat-label">URL Tracciati</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="subredditCount">-</div>
+                    <div class="stat-label">Subreddit</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subreddits Card -->
+        <div class="card">
+            <h2>Subreddit</h2>
+            <div class="input-group">
+                <input type="text" id="newSubreddit" placeholder="Nome subreddit..."
+                       onkeypress="if(event.key==='Enter') addSubreddit()">
+                <button onclick="addSubreddit()">Aggiungi</button>
+            </div>
+            <div class="subreddit-list" id="subredditList"></div>
+        </div>
+
+        <!-- Config Card -->
+        <div class="card">
+            <h2>Configurazione</h2>
+            <div class="config-row">
+                <span>Intervallo minimo (secondi)</span>
+                <input type="number" id="minInterval" min="60" step="60">
+            </div>
+            <div class="config-row">
+                <span>Intervallo massimo (secondi)</span>
+                <input type="number" id="maxInterval" min="60" step="60">
+            </div>
+            <div class="config-row">
+                <span>Giorni prima di riutilizzare</span>
+                <input type="number" id="reuseDays" min="1">
+            </div>
+            <div class="config-row">
+                <span>Giorni prima di pulire</span>
+                <input type="number" id="cleanupDays" min="1">
+            </div>
+            <button onclick="saveConfig()" style="margin-top: 15px;">Salva Configurazione</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const API = '/api';
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function fetchApi(endpoint, options = {}) {
+            try {
+                const res = await fetch(API + endpoint, {
+                    headers: { 'Content-Type': 'application/json' },
+                    ...options
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Errore');
+                return data;
+            } catch (e) {
+                showToast(e.message, 'error');
+                throw e;
+            }
+        }
+
+        async function loadStatus() {
+            const status = await fetchApi('/bot/status');
+            const indicator = document.getElementById('statusIndicator');
+            const text = document.getElementById('statusText');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+
+            if (status.running) {
+                indicator.classList.add('running');
+                text.textContent = 'In esecuzione';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+            } else {
+                indicator.classList.remove('running');
+                text.textContent = 'Fermo';
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+
+            document.getElementById('nextRun').textContent =
+                status.next_run ? new Date(status.next_run).toLocaleString('it-IT') : '-';
+        }
+
+        async function loadStats() {
+            const stats = await fetchApi('/stats');
+            document.getElementById('totalPosts').textContent = stats.total_posts_sent;
+            document.getElementById('trackedUrls').textContent = stats.tracked_urls;
+            document.getElementById('subredditCount').textContent = stats.subreddits_count;
+        }
+
+        async function loadSubreddits() {
+            const subs = await fetchApi('/subreddits');
+            const list = document.getElementById('subredditList');
+            list.innerHTML = subs.map(s => `
+                <div class="subreddit-tag">
+                    r/${s}
+                    <span class="remove" onclick="removeSubreddit('${s}')">&times;</span>
+                </div>
+            `).join('');
+        }
+
+        async function loadConfig() {
+            const config = await fetchApi('/config');
+            document.getElementById('minInterval').value = config.min_interval;
+            document.getElementById('maxInterval').value = config.max_interval;
+            document.getElementById('reuseDays').value = config.reuse_days;
+            document.getElementById('cleanupDays').value = config.cleanup_days;
+        }
+
+        async function startBot() {
+            await fetchApi('/bot/start', { method: 'POST' });
+            showToast('Bot avviato!');
+            loadStatus();
+        }
+
+        async function stopBot() {
+            await fetchApi('/bot/stop', { method: 'POST' });
+            showToast('Bot fermato');
+            loadStatus();
+        }
+
+        async function triggerPost() {
+            const result = await fetchApi('/bot/trigger', { method: 'POST' });
+            showToast(result.message);
+            loadStats();
+        }
+
+        async function addSubreddit() {
+            const input = document.getElementById('newSubreddit');
+            const name = input.value.trim();
+            if (!name) return;
+
+            await fetchApi('/subreddits', {
+                method: 'POST',
+                body: JSON.stringify({ name })
+            });
+            input.value = '';
+            showToast(`r/${name} aggiunto!`);
+            loadSubreddits();
+            loadStats();
+        }
+
+        async function removeSubreddit(name) {
+            await fetchApi(`/subreddits/${name}`, { method: 'DELETE' });
+            showToast(`r/${name} rimosso`);
+            loadSubreddits();
+            loadStats();
+        }
+
+        async function saveConfig() {
+            await fetchApi('/config', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    min_interval: parseInt(document.getElementById('minInterval').value),
+                    max_interval: parseInt(document.getElementById('maxInterval').value),
+                    reuse_days: parseInt(document.getElementById('reuseDays').value),
+                    cleanup_days: parseInt(document.getElementById('cleanupDays').value)
+                })
+            });
+            showToast('Configurazione salvata!');
+        }
+
+        // Carica tutto all'avvio
+        async function init() {
+            await Promise.all([
+                loadStatus(),
+                loadStats(),
+                loadSubreddits(),
+                loadConfig()
+            ]);
+        }
+        init();
+
+        // Aggiorna status ogni 30 secondi
+        setInterval(loadStatus, 30000);
+    </script>
+</body>
+</html>

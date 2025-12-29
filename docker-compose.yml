@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  gatto-bot:
+    build: .
+    restart: always
+    ports:
+      - "1131:1131"
+    volumes:
+      # Persistenza dati
+      - ./data:/app/data
+      # File legacy (verranno migrati automaticamente)
+      - ./tracker.json:/app/data/tracker.json
+      - ./sent_posts.json:/app/data/sent_posts.json
+    env_file:
+      - .env
+    environment:
+      - WEB_PORT=1131
